@@ -44,7 +44,7 @@ export default function App() {
   /* =======================================================================
      PERSISTENCIA EN localStorage
      Cada vez que el estado correspondiente cambia, useEffect lo vuelve a
-     guardar automáticamente. Esta es la pieza central de la clase de hoy.
+     guardar automáticamente.
      ======================================================================= */
   useEffect(() => {
     localStorage.setItem(CLAVES.CITAS, JSON.stringify(citas));
