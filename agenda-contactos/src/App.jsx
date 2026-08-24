@@ -1,3 +1,4 @@
+import { getCitas, postCita, patchCita, deleteCita } from "./services/citasApi";
 import { useState, useEffect } from "react";
 import "./App.css";
 import FormularioCita from "./components/FormularioCita";
@@ -17,10 +18,8 @@ export default function App() {
   /* =======================================================================
      ESTADO GLOBAL
      ======================================================================= */
-  const [citas, setCitas] = useState(() => {
-    const datos = localStorage.getItem(CLAVES.CITAS);
-    return datos ? JSON.parse(datos) : [];
-  });
+  const [citas, setCitas] = useState([]);
+  const [cargando, setCargando] = useState(true);
 
   const [tema, setTema] = useState(() => localStorage.getItem(CLAVES.TEMA) || "claro");
   const [sonidoActivado, setSonidoActivado] = useState(() => {
@@ -46,9 +45,6 @@ export default function App() {
      Cada vez que el estado correspondiente cambia, useEffect lo vuelve a
      guardar automáticamente.
      ======================================================================= */
-  useEffect(() => {
-    localStorage.setItem(CLAVES.CITAS, JSON.stringify(citas));
-  }, [citas]);
 
   useEffect(() => {
     document.body.dataset.tema = tema;
@@ -63,30 +59,47 @@ export default function App() {
     localStorage.setItem(CLAVES.USUARIO, usuario);
   }, [usuario]);
 
-  // Se ejecuta una sola vez al montar: pide el nombre si es la primera visita
-  // y muestra el toast de bienvenida.
-  useEffect(() => {
-    let nombreActual = localStorage.getItem(CLAVES.USUARIO);
-    if (!nombreActual) {
-      nombreActual = (window.prompt("¡Bienvenido a AgendaPro! ¿Cuál es tu nombre?", "Usuario") || "Usuario").trim() || "Usuario";
-      setUsuario(nombreActual);
+
+useEffect(() => {
+  let activo = true;
+  async function inicializar() {
+    try {
+      const datos = await getCitas();
+      if (!activo) return;
+      setCitas(datos);
+      mostrarBienvenida(datos);
+    } catch (error) {
+      if (!activo) return;
+      mostrarToast("error", "No se pudo conectar con el servidor. Verifica que json-server esté corriendo (npm run server).");
+    } finally {
+      if (activo) setCargando(false);
     }
-    const horaActual = new Date().getHours();
-    let saludoHora = "Buenos días";
-    if (horaActual >= 12 && horaActual < 19) saludoHora = "Buenas tardes";
-    else if (horaActual >= 19 || horaActual < 5) saludoHora = "Buenas noches";
+  }
+  inicializar();
+  return () => { activo = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, []);
 
-    const hoy = fechaHoyISO();
-    const citasHoy = citas.filter((c) => c.fecha === hoy && c.estado !== "Cancelada").length;
-    let mensaje = `${saludoHora}, ${nombreActual}. `;
-    mensaje += citasHoy > 0
-      ? `Tienes ${citasHoy} cita${citasHoy === 1 ? "" : "s"} programada${citasHoy === 1 ? "" : "s"} para hoy.`
-      : "No tienes citas programadas para hoy.";
+function mostrarBienvenida(citasCargadas) {
+  let nombreActual = localStorage.getItem(CLAVES.USUARIO);
+  if (!nombreActual) {
+    nombreActual = (window.prompt("¡Bienvenido a AgendaPro! ¿Cuál es tu nombre?", "Usuario") || "Usuario").trim() || "Usuario";
+    setUsuario(nombreActual);
+  }
+  const horaActual = new Date().getHours();
+  let saludoHora = "Buenos días";
+  if (horaActual >= 12 && horaActual < 19) saludoHora = "Buenas tardes";
+  else if (horaActual >= 19 || horaActual < 5) saludoHora = "Buenas noches";
 
-    const temporizador = setTimeout(() => mostrarToast("info", mensaje), 500);
-    return () => clearTimeout(temporizador);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const hoy = fechaHoyISO();
+  const citasHoy = citasCargadas.filter((c) => c.fecha === hoy && c.estado !== "Cancelada").length;
+  let mensaje = `${saludoHora}, ${nombreActual}. `;
+  mensaje += citasHoy > 0
+    ? `Tienes ${citasHoy} cita${citasHoy === 1 ? "" : "s"} programada${citasHoy === 1 ? "" : "s"} para hoy.`
+    : "No tienes citas programadas para hoy.";
+
+  setTimeout(() => mostrarToast("info", mensaje), 500);
+}
 
   /* =======================================================================
      SONIDO
@@ -136,37 +149,57 @@ export default function App() {
      Todas las actualizaciones son inmutables: spread para agregar,
      map para editar/cambiar estado, filter para eliminar.
      ======================================================================= */
-  function manejarGuardarCita(datos) {
-    if (citaEnEdicion) {
-      pedirConfirmacion("¿Deseas guardar los cambios realizados en esta cita?", () => {
-        setCitas((anteriores) => anteriores.map((c) => (c.id === citaEnEdicion.id ? { ...c, ...datos } : c)));
+async function manejarGuardarCita(datos) {
+  if (citaEnEdicion) {
+    pedirConfirmacion("¿Deseas guardar los cambios realizados en esta cita?", async () => {
+      try {
+        const citaActualizada = await patchCita(citaEnEdicion.id, datos);
+        setCitas((anteriores) => anteriores.map((c) => (c.id === citaEnEdicion.id ? citaActualizada : c)));
         mostrarToast("exito", "Cita actualizada.");
         setCitaEnEdicion(null);
-      });
-    } else {
+      } catch (error) {
+        mostrarToast("error", "No se pudo actualizar la cita. Intenta de nuevo.");
+      }
+    });
+  } else {
+    try {
       const nuevaCita = { id: generarId(), creadoEn: new Date().toISOString(), ...datos };
-      setCitas((anteriores) => [...anteriores, nuevaCita]);
+      const citaCreada = await postCita(nuevaCita);
+      setCitas((anteriores) => [...anteriores, citaCreada]);
       reproducirSonidoNotificacion();
       mostrarToast("exito", "Cita registrada correctamente.");
+    } catch (error) {
+      mostrarToast("error", "No se pudo registrar la cita. Intenta de nuevo.");
     }
   }
+}
 
-  function eliminarCita(id) {
-    const cita = citas.find((c) => c.id === id);
-    if (!cita) return;
-    pedirConfirmacion(`¿Deseas eliminar la cita de "${cita.nombre}"? Esta acción no se puede deshacer.`, () => {
+function eliminarCita(id) {
+  const cita = citas.find((c) => c.id === id);
+  if (!cita) return;
+  pedirConfirmacion(`¿Deseas eliminar la cita de "${cita.nombre}"? Esta acción no se puede deshacer.`, async () => {
+    try {
+      await deleteCita(id);
       setCitas((anteriores) => anteriores.filter((c) => c.id !== id));
       mostrarToast("error", "Cita eliminada.");
       if (citaEnEdicion?.id === id) setCitaEnEdicion(null);
-    });
-  }
+    } catch (error) {
+      mostrarToast("error", "No se pudo eliminar la cita. Intenta de nuevo.");
+    }
+  });
+}
 
-  function cambiarEstadoCita(cita, nuevoEstado) {
-    pedirConfirmacion(`¿Cambiar el estado de "${cita.nombre}" a "${nuevoEstado}"?`, () => {
-      setCitas((anteriores) => anteriores.map((c) => (c.id === cita.id ? { ...c, estado: nuevoEstado } : c)));
+function cambiarEstadoCita(cita, nuevoEstado) {
+  pedirConfirmacion(`¿Cambiar el estado de "${cita.nombre}" a "${nuevoEstado}"?`, async () => {
+    try {
+      const citaActualizada = await patchCita(cita.id, { estado: nuevoEstado });
+      setCitas((anteriores) => anteriores.map((c) => (c.id === cita.id ? citaActualizada : c)));
       mostrarToast("info", `Estado actualizado a "${nuevoEstado}".`);
-    });
-  }
+    } catch (error) {
+      mostrarToast("error", "No se pudo actualizar el estado. Intenta de nuevo.");
+    }
+  });
+}
 
   /* =======================================================================
      FILTRADO Y ORDENAMIENTO (derivado del estado, sin mutar `citas`)

@@ -1,0 +1,16 @@
+{
+  "citas": [
+    {
+      "id": "CITA-EXAMPLE1-AB12",
+      "creadoEn": "2026-08-01T10:00:00.000Z",
+      "nombre": "María Fernanda Ríos",
+      "telefono": "3001234567",
+      "correo": "maria@correo.com",
+      "fecha": "2026-08-25",
+      "hora": "10:00",
+      "servicio": "Consulta general",
+      "estado": "Pendiente",
+      "observaciones": ""
+    }
+  ]
+}
