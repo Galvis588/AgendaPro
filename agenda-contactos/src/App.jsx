@@ -7,6 +7,10 @@ import {
   SERVICIOS, ESTADOS, CLAVES, HORA_INICIO, HORA_FIN,
   generarId, fechaHoyISO, horaAMinutos,
 } from "./utils";
+import { useContext } from "react";
+import { AuthContext } from "./context/AuthContext";
+import LoginForm from "./components/LoginForm";
+import RegisterForm from "./components/RegisterForm";
 
 const ICONOS_TOAST = {
   exito: "fa-solid fa-circle-check",
@@ -20,13 +24,15 @@ export default function App() {
      ======================================================================= */
   const [citas, setCitas] = useState([]);
   const [cargando, setCargando] = useState(true);
+  const [errorGlobal, setErrorGlobal] = useState(false);
 
   const [tema, setTema] = useState(() => localStorage.getItem(CLAVES.TEMA) || "claro");
   const [sonidoActivado, setSonidoActivado] = useState(() => {
     const guardado = localStorage.getItem(CLAVES.SONIDO);
     return guardado === null ? true : JSON.parse(guardado);
   });
-  const [usuario, setUsuario] = useState(() => localStorage.getItem(CLAVES.USUARIO) || "Usuario");
+  const { usuarioActual, cargandoSesion, cerrarSesion } = useContext(AuthContext);
+  const [mostrarRegistro, setMostrarRegistro] = useState(false);
 
   const [citaEnEdicion, setCitaEnEdicion] = useState(null); // null = modo "Nueva cita"
 
@@ -39,6 +45,7 @@ export default function App() {
 
   const [modal, setModal] = useState({ visible: false, mensaje: "", onConfirm: null });
   const [toasts, setToasts] = useState([]);
+  const esAdmin = usuarioActual?.rol === "admin";
 
   /* =======================================================================
      PERSISTENCIA EN localStorage
@@ -55,9 +62,7 @@ export default function App() {
     localStorage.setItem(CLAVES.SONIDO, JSON.stringify(sonidoActivado));
   }, [sonidoActivado]);
 
-  useEffect(() => {
-    localStorage.setItem(CLAVES.USUARIO, usuario);
-  }, [usuario]);
+
 
 
 useEffect(() => {
@@ -67,10 +72,13 @@ useEffect(() => {
       const datos = await getCitas();
       if (!activo) return;
       setCitas(datos);
-      mostrarBienvenida(datos);
+      setErrorGlobal(false);
+      if (usuarioActual) {
+        mostrarBienvenida(datos);
+      }
     } catch (error) {
       if (!activo) return;
-      mostrarToast("error", "No se pudo conectar con el servidor. Verifica que json-server esté corriendo (npm run server).");
+      setErrorGlobal(true);
     } finally {
       if (activo) setCargando(false);
     }
@@ -78,14 +86,24 @@ useEffect(() => {
   inicializar();
   return () => { activo = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-}, []);
+}, [usuarioActual]);
+
+async function reintentarConexion() {
+  setCargando(true);
+  try {
+    const datos = await getCitas();
+    setCitas(datos);
+    setErrorGlobal(false);
+    mostrarToast("exito", "Conexión restablecida.");
+  } catch (error) {
+    setErrorGlobal(true);
+  } finally {
+    setCargando(false);
+  }
+}
 
 function mostrarBienvenida(citasCargadas) {
-  let nombreActual = localStorage.getItem(CLAVES.USUARIO);
-  if (!nombreActual) {
-    nombreActual = (window.prompt("¡Bienvenido a AgendaPro! ¿Cuál es tu nombre?", "Usuario") || "Usuario").trim() || "Usuario";
-    setUsuario(nombreActual);
-  }
+  if (!usuarioActual || !usuarioActual.nombre) return;
   const horaActual = new Date().getHours();
   let saludoHora = "Buenos días";
   if (horaActual >= 12 && horaActual < 19) saludoHora = "Buenas tardes";
@@ -93,7 +111,7 @@ function mostrarBienvenida(citasCargadas) {
 
   const hoy = fechaHoyISO();
   const citasHoy = citasCargadas.filter((c) => c.fecha === hoy && c.estado !== "Cancelada").length;
-  let mensaje = `${saludoHora}, ${nombreActual}. `;
+  let mensaje = `${saludoHora}, ${usuarioActual.nombre}. `;
   mensaje += citasHoy > 0
     ? `Tienes ${citasHoy} cita${citasHoy === 1 ? "" : "s"} programada${citasHoy === 1 ? "" : "s"} para hoy.`
     : "No tienes citas programadas para hoy.";
@@ -276,21 +294,53 @@ function cambiarEstadoCita(cita, nuevoEstado) {
 
   const fechaHoyLegible = new Date().toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const textoSaludo = citasHoyCount > 0
-    ? `Bienvenido, ${usuario}. Hoy tienes ${citasHoyCount} cita${citasHoyCount === 1 ? "" : "s"} programada${citasHoyCount === 1 ? "" : "s"}.`
-    : `Bienvenido, ${usuario}. No tienes citas programadas para hoy.`;
+    ? `Bienvenido, ${usuarioActual?.nombre}. Hoy tienes ${citasHoyCount} cita${citasHoyCount === 1 ? "" : "s"} programada${citasHoyCount === 1 ? "" : "s"}.`
+    : `Bienvenido, ${usuarioActual?.nombre}. No tienes citas programadas para hoy.`;
 
-  function editarNombreUsuario() {
-    const nuevoNombre = (window.prompt("Actualiza tu nombre de usuario:", usuario) || "").trim();
-    if (nuevoNombre) {
-      setUsuario(nuevoNombre);
-      mostrarToast("exito", "Nombre de usuario actualizado.");
-    }
-  }
 
   /* =======================================================================
      RENDER
      ======================================================================= */
+
+
+     if (cargandoSesion) {
+     return <div className="pantalla-carga">Verificando sesión...</div>;
+     }
+
+     if (!usuarioActual) {
+     return mostrarRegistro ? (
+    <RegisterForm onRegistroExitoso={() => setMostrarRegistro(false)} onIrALogin={() => setMostrarRegistro(false)} />
+     ) : (
+    <LoginForm onIrARegistro={() => setMostrarRegistro(true)} />
+    );
+    }
+
+     if (errorGlobal) {
   return (
+    <div className="pantalla-error">
+      <div className="pantalla-error__caja">
+        <p className="pantalla-error__icono">
+          <i className="fa-solid fa-plug-circle-xmark"></i>
+        </p>
+        <h1 className="pantalla-error__titulo">No se pudo conectar con el servidor</h1>
+        <p className="pantalla-error__mensaje">
+          AgendaPro no pudo comunicarse con la API. Verifica que json-server esté corriendo
+          (<code>npm run server</code>) e inténtalo de nuevo.
+        </p>
+        <button className="boton boton--primario" onClick={reintentarConexion}>
+          <i className="fa-solid fa-rotate-right"></i> Reintentar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+if (cargando) {
+  
+  return <div className="pantalla-carga">Cargando citas...</div>;
+}
+  
+     return (
     <>
       {/* ===================== ENCABEZADO ===================== */}
       <header className="encabezado">
@@ -303,7 +353,7 @@ function cambiarEstadoCita(cita, nuevoEstado) {
         </div>
 
         <div className="encabezado__bienvenida">
-          <div className="avatar">{usuario.trim().charAt(0).toUpperCase()}</div>
+          <div className="avatar">{usuarioActual.nombre.trim().charAt(0).toUpperCase()}</div>
           <div>
             <p className="encabezado__saludo">{textoSaludo}</p>
             <p className="encabezado__fecha">{fechaHoyLegible}</p>
@@ -311,8 +361,8 @@ function cambiarEstadoCita(cita, nuevoEstado) {
         </div>
 
         <div className="encabezado__acciones">
-          <button className="boton-icono" title="Cambiar nombre de usuario" onClick={editarNombreUsuario}>
-            <i className="fa-solid fa-user-pen"></i>
+          <button className="boton-icono" title="Cerrar sesión" onClick={cerrarSesion}>
+            <i className="fa-solid fa-right-from-bracket"></i>
           </button>
           <button className="boton-icono" title="Activar / silenciar sonido" onClick={() => { setSonidoActivado((v) => !v); mostrarToast("info", !sonidoActivado ? "Sonido activado." : "Sonido silenciado."); }}>
             <i className={`fa-solid ${sonidoActivado ? "fa-volume-high" : "fa-volume-xmark"}`}></i>
@@ -422,6 +472,9 @@ function cambiarEstadoCita(cita, nuevoEstado) {
               <CitaCard
                 key={cita.id}
                 cita={cita}
+                puedeEditar={esAdmin || cita.correo === usuarioActual.correo}
+                puedeEliminar={esAdmin || cita.correo === usuarioActual.correo}
+                puedeCambiarEstado={esAdmin}
                 onEditar={setCitaEnEdicion}
                 onEliminar={eliminarCita}
                 onCambiarEstado={cambiarEstadoCita}
@@ -440,6 +493,8 @@ function cambiarEstadoCita(cita, nuevoEstado) {
           citaEnEdicion={citaEnEdicion}
           onGuardar={manejarGuardarCita}
           onCancelarEdicion={() => setCitaEnEdicion(null)}
+          correoBloqueado={esAdmin ? null : usuarioActual.correo}
+          puedeCambiarEstado={esAdmin}
         />
       </main>
 

@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:3001/citas";
+const API_URL = "http://127.0.0.1:3001/citas";
 
 export async function getCitas() {
   const respuesta = await fetch(API_URL);

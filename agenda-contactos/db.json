@@ -1,4 +1,20 @@
 {
+  "usuarios": [
+    {
+      "id": "admin-1",
+      "nombre": "Administrador",
+      "correo": "admin@agendapro.com",
+      "password": "admin123",
+      "rol": "admin"
+    },
+    {
+      "nombre": "Andrés Felipe",
+      "correo": "andres@gmail.com",
+      "password": "Andres123",
+      "rol": "usuario",
+      "id": "xv-zXquZJ_U"
+    }
+  ],
   "citas": [
     {
       "id": "CITA-EXAMPLE1-AB12",
@@ -11,6 +27,67 @@
       "servicio": "Consulta general",
       "estado": "Pendiente",
       "observaciones": ""
+    },
+    {
+      "id": "wlat_KOaP9c",
+      "creadoEn": "2026-08-27T14:43:12.222Z",
+      "nombre": "Pablo",
+      "telefono": "48858444",
+      "correo": "anrfre@gmail.com",
+      "fecha": "2026-08-28",
+      "hora": "09:45",
+      "servicio": "Corte y peinado",
+      "estado": "Cancelada",
+      "observaciones": "3fubeueifje"
+    },
+    {
+      "id": "-1sxkAViGFs",
+      "creadoEn": "2026-08-27T14:44:27.971Z",
+      "nombre": "Tomas cadavid",
+      "telefono": "5845555",
+      "correo": "ewgfbygbuwe@gmaul.cm",
+      "fecha": "2026-09-17",
+      "hora": "09:50",
+      "servicio": "Manicure y pedicure",
+      "estado": "Cancelada",
+      "observaciones": "efbnrivbren"
+    },
+    {
+      "id": "VSsPXx-Wvq8",
+      "creadoEn": "2026-08-27T14:45:16.858Z",
+      "nombre": "sofia castro",
+      "telefono": "5889953",
+      "correo": "evegve@gmail.com",
+      "fecha": "2026-08-28",
+      "hora": "09:46",
+      "servicio": "Control / seguimiento",
+      "estado": "Confirmada",
+      "observaciones": "vkbeuwfnoiewnokhbn"
+    },
+    {
+      "id": "X6kVJXDIS-Y",
+      "creadoEn": "2026-09-03T16:30:20.282Z",
+      "nombre": "Juan pablo",
+      "telefono": "30255485",
+      "correo": "fernando@gmal.com",
+      "fecha": "2026-09-17",
+      "hora": "11:34",
+      "servicio": "Control / seguimiento",
+      "estado": "Cancelada",
+      "observaciones": "grrnintintinitn"
+    },
+    {
+      "id": "2-CnBc1_olg",
+      "creadoEn": "2026-09-03T16:31:09.066Z",
+      "nombre": "Andres Felipe",
+      "telefono": "85846565",
+      "correo": "runrimgr@gmail.com",
+      "fecha": "2026-09-11",
+      "hora": "11:35",
+      "servicio": "Corte y peinado",
+      "estado": "Cancelada",
+      "observaciones": "efrvhrejngrv"
     }
-  ]
+  ],
+  "$schema": "./node_modules/json-server/schema.json"
 }
