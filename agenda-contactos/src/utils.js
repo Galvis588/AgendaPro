@@ -119,3 +119,13 @@ export function validarFormulario(citas, datos, idExcluir) {
   const valido = Object.values(errores).every((m) => m === "");
   return { valido, errores };
 }
+
+export function validarLogin(datos = {}) {
+  const errores = {
+    correo: validadores.correo(datos.correo || ""),
+    password: !datos.password ? "La contraseña es obligatoria." : "",
+  };
+
+  const valido = Object.values(errores).every((m) => m === "");
+  return { valido, errores };
+}

@@ -11,7 +11,7 @@ import {
    - Al enviar, valida y le pasa los datos listos al padre con onGuardar.
      El padre (App.jsx) decide si es un alta o una edición.
    ========================================================================= */
-export default function FormularioCita({ citas, citaEnEdicion, onGuardar, onCancelarEdicion }) {
+export default function FormularioCita({ citas, citaEnEdicion, onGuardar, onCancelarEdicion, correoBloqueado, puedeCambiarEstado }) {
   const [formulario, setFormulario] = useState(FORMULARIO_INICIAL);
   const [errores, setErrores] = useState({});
   const contenedorRef = useRef(null);
@@ -35,10 +35,13 @@ export default function FormularioCita({ citas, citaEnEdicion, onGuardar, onCanc
       setErrores({});
       contenedorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     } else {
-      setFormulario(FORMULARIO_INICIAL);
-      setErrores({});
-    }
-  }, [citaEnEdicion]);
+    setFormulario({
+      ...FORMULARIO_INICIAL,
+      correo: correoBloqueado || "",
+    });
+    setErrores({});
+  }
+}, [citaEnEdicion, correoBloqueado]);
 
   function manejarCambioCampo(evento) {
     const { id, value } = evento.target;
@@ -103,6 +106,7 @@ export default function FormularioCita({ citas, citaEnEdicion, onGuardar, onCanc
             <label htmlFor="correo">Correo electrónico</label>
             <input id="correo" type="email" placeholder="Ej: correo@dominio.com"
               value={formulario.correo} onChange={manejarCambioCampo}
+              disabled={Boolean(correoBloqueado) && !modoEdicion}
               className={errores.correo ? "campo--invalido" : ""} />
             <span className="campo__error">{errores.correo}</span>
           </div>
@@ -135,12 +139,14 @@ export default function FormularioCita({ citas, citaEnEdicion, onGuardar, onCanc
             </select>
             <span className="campo__error">{errores.servicio}</span>
           </div>
+          {puedeCambiarEstado && (
           <div className="campo">
             <label htmlFor="estado">Estado</label>
             <select id="estado" value={formulario.estado} onChange={manejarCambioCampo}>
               {ESTADOS.map((e) => <option key={e} value={e}>{e}</option>)}
             </select>
           </div>
+          )}
         </div>
 
         <div className="campo">

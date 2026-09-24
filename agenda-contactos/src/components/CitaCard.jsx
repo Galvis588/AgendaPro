@@ -5,7 +5,7 @@ import { ESTADOS } from "../utils";
    - Componente "tonto": no tiene estado propio, solo recibe datos y
      funciones por props y las ejecuta cuando el usuario interactúa.
    ========================================================================= */
-export default function CitaCard({ cita, onEditar, onEliminar, onCambiarEstado }) {
+export default function CitaCard({ cita, onEditar, onEliminar, onCambiarEstado, puedeEditar, puedeEliminar, puedeCambiarEstado }) {
   return (
     <article className="tarjeta-cita" data-estado={cita.estado}>
       <div className="tarjeta-cita__info">
@@ -26,21 +26,31 @@ export default function CitaCard({ cita, onEditar, onEliminar, onCambiarEstado }
 
       <div className="tarjeta-cita__acciones">
         <div className="tarjeta-cita__botones">
-          <button className="boton-mini boton-mini--editar" title="Editar" onClick={() => onEditar(cita)}>
-            <i className="fa-solid fa-pen"></i>
-          </button>
-          <button className="boton-mini boton-mini--eliminar" title="Eliminar" onClick={() => onEliminar(cita.id)}>
-            <i className="fa-solid fa-trash"></i>
-          </button>
+          {puedeEditar && (
+            <button className="boton-mini boton-mini--editar" title="Editar" onClick={() => onEditar(cita)}>
+              <i className="fa-solid fa-pen"></i>
+            </button>
+          )}
+          {puedeEliminar && (
+            <button className="boton-mini boton-mini--eliminar" title="Eliminar" onClick={() => onEliminar(cita.id)}>
+              <i className="fa-solid fa-trash"></i>
+            </button>
+          )}
         </div>
-        <select
-          className="tarjeta-cita__estado-select"
-          title="Cambiar estado"
-          value={cita.estado}
-          onChange={(e) => onCambiarEstado(cita, e.target.value)}
-        >
-          {ESTADOS.map((e) => <option key={e} value={e}>{e}</option>)}
-        </select>
+        {puedeCambiarEstado ? (
+          <select
+            className="tarjeta-cita__estado-select"
+            title="Cambiar estado"
+            value={cita.estado}
+            onChange={(e) => onCambiarEstado(cita, e.target.value)}
+          >
+            {ESTADOS.map((e) => <option key={e} value={e}>{e}</option>)}
+          </select>
+        ) : (
+          <span className={`insignia insignia--${cita.estado}`} title="Solo un administrador puede cambiar el estado">
+            {cita.estado}
+          </span>
+        )}
       </div>
     </article>
   );
